@@ -1,0 +1,21 @@
+name: Build Custom Smooth (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build smooth.exe (release)
+        run: cargo build --release -p smooth-shell
+      - name: Upload smooth.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smooth-custom-windows-x64
+          path: target/release/smooth.exe
