@@ -347,10 +347,8 @@ fn connect_bt(id: &str) {
     let hid = HSTRING::from(id);
     if let Ok(dev) = BluetoothDevice::FromIdAsync(&hid).and_then(|a| a.join()) {
         let _ = dev.RequestAccessAsync().and_then(|a| a.join());
-        let _ = dev.GetRfcommServicesAsync().and_then(|a| a.join());
     } else if let Ok(le) = BluetoothLEDevice::FromIdAsync(&hid).and_then(|a| a.join()) {
         let _ = le.RequestAccessAsync().and_then(|a| a.join());
-        let _ = le.GetGattServicesAsync().and_then(|a| a.join());
     }
 }
 
