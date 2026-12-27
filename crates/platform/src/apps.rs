@@ -95,8 +95,8 @@ fn is_helper_shortcut(name: &str, target: &str) -> bool {
         return true;
     }
     let bad_exe = [
-        "\unins", "\uninstall", "\unwise", "\msiexec.exe", "\hh.exe",
-        "\winhlp32.exe", "\write.exe", "\wordpad.exe", "\dxdiag.exe",
+        r"\unins", r"\uninstall", r"\unwise", r"\msiexec.exe", r"\hh.exe",
+        r"\winhlp32.exe", r"\write.exe", r"\wordpad.exe", r"\dxdiag.exe",
     ];
     bad_exe.iter().any(|e| target.contains(e))
 }

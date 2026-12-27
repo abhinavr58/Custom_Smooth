@@ -749,6 +749,13 @@ impl Page {
         }
     }
     /// Returns whether there was anything to scroll. The pointer may be anywhere on the page.
+    pub fn scroll_to(&mut self, cx: &Cx, w: &What, to: f32) -> Result<bool> {
+        let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
+        match self.body.as_mut().filter(|b| b.limit() > 0.0) {
+            Some(b) => b.go(cx, w, to, spring).map(|_| true),
+            None => Ok(false),
+        }
+    }
     pub fn scroll(&mut self, cx: &Cx, w: &What, by: f32) -> Result<bool> {
         let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
         match self.body.as_mut().filter(|b| b.limit() > 0.0) {
@@ -804,7 +811,7 @@ impl Surface {
         Ok(s)
     }
     fn shape(&self, cx: &Cx, r: Rect) -> Shape {
-        Shape { rect: px(r, cx.scale), radius: views::radius(&self.what, r.h) * cx.scale }
+        Shape { rect: px(r, cx.scale), radius: views::radius_styled(&self.what, r.h, cx.st.cfg.bar.corners) * cx.scale }
     }
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {

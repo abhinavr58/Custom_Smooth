@@ -57,7 +57,7 @@ pub fn grows_from(st: &State, w: &What) -> Option<Island> {
 pub fn panel_owner(w: &What) -> Option<Island> {
     match w {
         What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
-        What::Quick(_) => Some(Island::Status),
+        What::Quick(_) | What::Calendar => Some(Island::Status),
         _ => None,
     }
 }
@@ -603,7 +603,7 @@ impl Overlay {
         }
         for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
             let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(&s.what, s.rect.h) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius_styled(&s.what, s.rect.h, self.st.cfg.bar.corners) * k) as i32));
         }
         if v != self.region {
             let bounds = smooth_core::layout::input_bounds(&v, self.m.w, self.m.h);

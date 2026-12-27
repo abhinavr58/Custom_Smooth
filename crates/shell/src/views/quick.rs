@@ -255,6 +255,7 @@ fn shortcuts(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     let focus = st.timer.as_ref().is_some_and(|t| t.focus);
     let dark = c.dark;
+    let awake = st.keep_awake;
     let tiles: Vec<(char, &'static str, Option<bool>, Act)> = st
         .cfg
         .bar
@@ -263,6 +264,11 @@ fn shortcuts(ui: &mut Ui, mut a: Rect) {
         .map(|t| match t {
             QuickTile::Quiet => (g::BELL, tr("Quiet"), Some(st.cfg.alerts.do_not_disturb), Act::Set(Rc::new(|c| c.alerts.do_not_disturb ^= true))),
             QuickTile::Focus => (g::FOCUS, tr("Focus"), Some(focus), if focus { Act::TimerStop } else { Act::Focus }),
+            QuickTile::KeepAwake => (g::SUN, tr("Awake"), Some(awake), Act::ToggleKeepAwake),
+            QuickTile::Timer25 => (g::TIMER, tr("25 min"), None, Act::Timer(25 * 60)),
+            QuickTile::Terminal => (g::CODE, tr("Terminal"), None, Act::Url("wt.exe".into())),
+            QuickTile::Clipboard => (g::STASH, tr("Clipboard"), None, Act::Open(What::Clips)),
+            QuickTile::Calculator => (g::APPS, tr("Calc"), None, Act::Url("calc.exe".into())),
             QuickTile::Theme => (
                 g::BRUSH,
                 if dark { tr("Dark") } else { tr("Light") },
@@ -270,10 +276,13 @@ fn shortcuts(ui: &mut Ui, mut a: Rect) {
                 Act::Set(Rc::new(move |c| c.look.theme = if dark { smooth_core::config::Theme::Light } else { smooth_core::config::Theme::Dark })),
             ),
             QuickTile::Screenshot => (g::PICTURE, tr("Screenshot"), None, Act::Url("ms-screenclip:".into())),
-            QuickTile::ColorPicker => (g::PICKER, tr("Colour picker"), None, Act::ColorPicker),
+            QuickTile::ColorPicker => (g::PICKER, tr("Colour"), None, Act::ColorPicker),
             QuickTile::NightLight => (g::NIGHT, tr("Night light"), None, Act::Url("ms-settings:nightlight".into())),
+            QuickTile::Hotspot => (g::GLOBE, tr("Hotspot"), None, Act::Url("ms-settings:network-mobilehotspot".into())),
+            QuickTile::Airplane => (g::BOLT, tr("Airplane"), None, Act::Url("ms-settings:network-airplanemode".into())),
+            QuickTile::Project => (g::WINDOW, tr("Project"), None, Act::Url("DisplaySwitch.exe".into())),
             QuickTile::Cast => (g::CAST, tr("Cast"), None, Act::Url("ms-settings-connectabledevices:devicediscovery".into())),
-            QuickTile::Accessibility => (g::ACCESS, tr("Accessibility"), None, Act::Url("ms-settings:easeofaccess".into())),
+            QuickTile::Accessibility => (g::ACCESS, tr("Access"), None, Act::Url("ms-settings:easeofaccess".into())),
             QuickTile::Settings => (g::SETTINGS, tr("Settings"), None, Act::Open(What::Settings(Page::General))),
             QuickTile::Lock => (g::LOCK, tr("Lock"), None, Act::Session(Session::Lock)),
             QuickTile::TaskManager => (g::CPU, tr("Tasks"), None, Act::Url("taskmgr.exe".into())),
@@ -421,6 +430,9 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     ui.p.icon(g::LOCK, r.cut_right(18.0), 11.0, c.faint);
                 }
                 if w.connected {
+                    let disc = r.cut_right(78.0);
+                    ui.button(disc.inset(0.0, 8.0), None, tr("Disconnect"), Kind::Normal, Act::Disconnect);
+                    r.cut_right(6.0);
                     ui.text(&w.ssid, rect(r.x, r.y + 4.0, r.w, 20.0), 13.0, 600, c.text);
                     ui.text(tr("Connected"), rect(r.x, r.y + 22.0, r.w, 16.0), 11.5, 400, c.dim);
                 } else if st.net.failed.as_deref() == Some(&w.ssid) {
@@ -442,14 +454,23 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 let row = a.cut_top(48.0).inset(0.0, 2.0);
                 if !d.paired && !d.id.is_empty() {
                     ui.spot(row, &format!("{}: {}", tr("Pair"), d.name), 12.0, Act::PairBluetooth(d.id.clone()));
+                } else if d.paired && !d.connected && !d.id.is_empty() {
+                    ui.spot(row, &format!("{}: {}", tr("Connect"), d.name), 12.0, Act::ConnectBluetooth(d.id.clone()));
                 }
                 let mut r = row.inset(12.0, 0.0);
                 ui.p.icon(g::BLUETOOTH, r.cut_left(20.0), 15.0, if d.connected { c.accent } else { c.dim });
                 r.cut_left(12.0);
+                if d.connected {
+                    let manage = r.cut_right(82.0);
+                    ui.button(manage.inset(0.0, 8.0), None, tr("Manage"), Kind::Normal, Act::Url("ms-settings:bluetooth".into()));
+                    r.cut_right(6.0);
+                }
                 if let Some(b) = d.battery {
-                    ui.right(&format!("{b}%"), r.cut_right(44.0), 12.5, 600, c.dim);
+                    ui.right(&format!("{b}%"), r.cut_right(40.0), 12.5, 600, c.dim);
                 } else if !d.paired {
-                    ui.right(tr("Pair"), r.cut_right(52.0), 12.0, 600, c.accent);
+                    ui.right(tr("Pair"), r.cut_right(48.0), 12.0, 600, c.accent);
+                } else if !d.connected {
+                    ui.right(tr("Connect"), r.cut_right(60.0), 12.0, 600, c.accent);
                 }
                 let status = if d.connected {
                     tr("Connected")

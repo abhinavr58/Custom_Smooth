@@ -310,7 +310,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
             });
             let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
-            chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
+            chunk(f, tr("Calendar"), now, Act::Toggle(What::Calendar), &mut |f| {
                 f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
                 f.gap(7.0);
                 f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
@@ -573,15 +573,20 @@ pub fn shot_place(st: &State) -> Option<Rect> {
     Some(rect(SHOT_GAP, (PILL_H - SHOT_H) / 2.0, w, SHOT_H))
 }
 
+fn pill_scale(st: &State) -> f32 {
+    st.cfg.bar.pill_scale.clamp(smooth_core::config::Bar::PILL_SCALE_MIN, smooth_core::config::Bar::PILL_SCALE_MAX)
+}
+
 fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
+    let ps = pill_scale(st);
     match st.pill() {
         Pill::Idle => {
-            f.gap(18.0);
+            f.gap(18.0 * ps);
             f.add(8.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent));
-            f.gap(9.0);
+            f.gap(9.0 * ps);
             f.text(&greeting(st), 13.5, 600, c.text);
-            f.gap(20.0);
+            f.gap(20.0 * ps);
         }
         Pill::Agents => {
             let list = st.busy_agents();
@@ -621,7 +626,7 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(10.0);
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(&t.artist, 11.5, 400, None).0).ceil() + 2.0;
-            let shown = w.clamp(60.0, 210.0);
+            let shown = w.clamp(60.0 * ps, 210.0 * ps);
             f.add(shown, |ui, r| {
                 let full = ui.p.measure(&t.title, 13.0, 600);
                 let (title, artist) = if t.artist.is_empty() { (r, None) } else { (rect(r.x, 6.0, r.w, 18.0), Some(rect(r.x, 23.0, r.w, 16.0))) };
@@ -635,9 +640,9 @@ fn pill(f: &mut Flow, st: &State) {
                     ui.text(&t.artist, a, 11.5, 400, c.dim);
                 }
             });
-            f.gap(14.0);
+            f.gap(14.0 * ps);
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            f.gap(16.0 * ps);
         }
         Pill::Timer => {
             let Some(t) = &st.timer else { return };

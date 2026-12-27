@@ -447,7 +447,7 @@ impl App {
                         }
                         let act = match (&spot.alt, slot) {
                             (Act::None, _) if self.is_island(n, slot) => Act::Open(What::Menu(Menu::Bar)),
-                            (Act::TrayMenu(i), _) if win::held(VK_SHIFT) => {
+                            (Act::TrayMenu(i), _) if !win::held(VK_SHIFT) => {
                                 let Some(icon) = self.st.tray.get(*i) else { return };
                                 let pid = smooth_platform::tray::owner_pid(icon);
                                 let end = (pid != 0 && !wins::is_shell(pid)).then_some(pid);
@@ -549,6 +549,7 @@ impl App {
             Slide::IconSize => self.set(|c| c.bar.icon_size = (Bar::ICON_SIZE_MIN + (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN) * v).round()),
             Slide::BarHeight => self.set(|c| c.bar.height = (Bar::HEIGHT_MIN + (Bar::HEIGHT_MAX - Bar::HEIGHT_MIN) * v).round()),
             Slide::PillHeight => self.set(|c| c.bar.pill_height = (Bar::PILL_HEIGHT_MIN + (Bar::PILL_HEIGHT_MAX - Bar::PILL_HEIGHT_MIN) * v).round()),
+            Slide::PillScale => self.set(|c| c.bar.pill_scale = ((Bar::PILL_SCALE_MIN + (Bar::PILL_SCALE_MAX - Bar::PILL_SCALE_MIN) * v) * 20.0).round() / 20.0),
         }
     }
     fn slide_end(&mut self, s: &Slide) {

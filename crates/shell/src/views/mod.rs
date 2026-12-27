@@ -50,6 +50,7 @@ pub fn title(st: &State, w: &What) -> String {
     use smooth_core::i18n::tr;
     match w {
         What::Home => tr("Home").into(),
+        What::Calendar => tr("Calendar").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
         What::Clips => tr("Clipboard").into(),
@@ -86,6 +87,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Media) | What::Widget(I::Media) => MEDIA | ICONS,
         What::Widget(_) => VIEW,
         What::Home => MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW | UPDATE,
+        What::Calendar => AGENDA | CLOCK | EDIT | VIEW,
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
@@ -159,6 +161,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
     match w {
         What::Island(i) => bar::size(st, sh, ctx, *i),
         What::Home => home::size(st, ctx),
+        What::Calendar => home::calendar_size(st, ctx),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
         What::Clips => clips::size(ctx),
@@ -184,15 +187,35 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
     t.starts_with('#').then(|| smooth_core::color::Color::parse(t)).flatten()
 }
 
-/// Corner radius of the glass.
+/// Corner radius of the glass (default Auto style).
 pub fn radius(w: &What, h: f32) -> f32 {
-    match w {
+    radius_styled(w, h, smooth_core::config::CornerStyle::Auto)
+}
+
+/// Corner radius of the glass honoring the user's CornerStyle setting.
+pub fn radius_styled(w: &What, h: f32, style: smooth_core::config::CornerStyle) -> f32 {
+    use smooth_core::config::CornerStyle;
+    let base = match w {
         What::Island(_) => (h / 2.0).min(24.0),
         What::Menu(_) => 18.0,
         What::Carried(_) => 15.0,
         What::Tip(_) => 11.0,
-        What::Widget(_) | What::Weather | What::Windows(_) => 24.0,
+        What::Widget(_) | What::Weather | What::Windows(_) | What::Calendar => 24.0,
         _ => 28.0,
+    };
+    match style {
+        CornerStyle::Auto => base,
+        CornerStyle::Rounded => (h / 2.0).min(base.max(24.0)),
+        CornerStyle::Soft => match w {
+            What::Island(_) => 10.0,
+            What::Tip(_) => 7.0,
+            _ => 12.0,
+        },
+        CornerStyle::Sharp => match w {
+            What::Island(_) => 3.0,
+            What::Tip(_) => 2.0,
+            _ => 4.0,
+        },
     }
 }
 
@@ -200,6 +223,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
     match w {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),
+        What::Calendar => home::draw_calendar(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),
         What::Clips => clips::draw(ui),

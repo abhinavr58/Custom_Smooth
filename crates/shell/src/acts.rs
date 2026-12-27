@@ -273,6 +273,39 @@ impl App {
             Act::PairBluetooth(id) => {
                 let _ = self.to.net.send(net::Cmd::PairBluetooth(id));
             }
+            Act::ConnectBluetooth(id) => {
+                let _ = self.to.net.send(net::Cmd::ConnectBluetooth(id));
+                self.dirty |= topic::NET;
+            }
+            Act::CycleMediaStyle => {
+                use smooth_core::config::MediaStyle::*;
+                self.st.cfg.home.media_style = match self.st.cfg.home.media_style {
+                    Line => Wave,
+                    Wave => Bars,
+                    Bars => Dots,
+                    Dots => Glow,
+                    Glow => Line,
+                };
+                self.save();
+                self.dirty |= topic::MEDIA | topic::VIEW;
+            }
+            Act::ToggleKeepAwake => {
+                self.st.keep_awake = !self.st.keep_awake;
+                unsafe {
+                    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
+                    let flags = if self.st.keep_awake { ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS };
+                    SetThreadExecutionState(flags);
+                }
+                self.dirty |= topic::VIEW;
+            }
+            Act::ScrollTo(y) => {
+                if let Some(n) = self.screens.iter().position(|s| s.m.id == at.monitor) {
+                    let _ = self.screens[n].with(&self.st, self.motion, at.slot, |cx, s| {
+                        let what = s.what.clone();
+                        s.page.scroll_to(cx, &what, y)
+                    });
+                }
+            }
             Act::HomeExpand => {
                 self.st.home_expanded ^= true;
                 self.dirty |= topic::VIEW;

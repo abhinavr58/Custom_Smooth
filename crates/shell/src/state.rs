@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 pub enum What {
     Island(Island),
     Home,
+    Calendar,
     Start,
     Code,
     /// What was copied, to choose from.
@@ -126,6 +127,7 @@ pub enum Slide {
     IconSize,
     BarHeight,
     PillHeight,
+    PillScale,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,6 +202,10 @@ pub enum Act {
     Bluetooth(bool),
     ScanBluetooth,
     PairBluetooth(String),
+    ConnectBluetooth(String),
+    CycleMediaStyle,
+    ToggleKeepAwake,
+    ScrollTo(f32),
     HomeExpand,
     Connect(String, bool),
     Disconnect,
@@ -432,6 +438,7 @@ pub struct State {
     pub main: isize,
     pub claude_ready: bool,
     pub autostart: bool,
+    pub keep_awake: bool,
 }
 
 impl State {
@@ -515,6 +522,7 @@ impl State {
             main: 0,
             claude_ready: false,
             autostart: false,
+            keep_awake: false,
         }
     }
     pub fn today(&self) -> Date {

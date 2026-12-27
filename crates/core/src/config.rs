@@ -67,8 +67,16 @@ choice!(
     CornerStyle { Auto, Rounded, Soft, Sharp }
 );
 choice!(
+    /// Visual style of the track progress bar in the media player.
+    MediaStyle { Line, Wave, Bars, Dots, Glow }
+);
+choice!(
     /// Tiles shown inside the Quick Settings shortcut grid.
-    QuickTile { Quiet, Focus, Theme, Screenshot, ColorPicker, NightLight, Cast, Accessibility, Settings, Lock, TaskManager, Display }
+    QuickTile {
+        Quiet, Focus, KeepAwake, Timer25, Terminal, Clipboard, Calculator,
+        Screenshot, ColorPicker, NightLight, Theme, Hotspot, Airplane,
+        Project, Cast, Accessibility, Settings, Lock, TaskManager, Display
+    }
 );
 
 impl Size {
@@ -199,6 +207,8 @@ pub struct Bar {
     pub height: f32,
     /// Pill / tablet height in device-independent pixels.
     pub pill_height: f32,
+    /// Horizontal size / padding scale for the center pill (0.75 – 1.50).
+    pub pill_scale: f32,
     /// Corner roundness style of bar islands.
     pub corners: CornerStyle,
     /// Tiles shown in the Quick Settings shortcut grid.
@@ -239,9 +249,11 @@ impl Bar {
     pub const HEIGHT_MAX: f32 = 64.0;
     pub const PILL_HEIGHT_MIN: f32 = 32.0;
     pub const PILL_HEIGHT_MAX: f32 = 72.0;
+    pub const PILL_SCALE_MIN: f32 = 0.75;
+    pub const PILL_SCALE_MAX: f32 = 1.50;
     pub fn default_quick_tiles() -> Vec<QuickTile> {
         use QuickTile::*;
-        vec![Quiet, Focus, Theme, Screenshot, ColorPicker, NightLight, Cast, Accessibility]
+        vec![Quiet, Focus, KeepAwake, Screenshot, Clipboard, Terminal, Calculator, Timer25]
     }
 }
 
@@ -251,6 +263,8 @@ pub struct Home {
     pub media: bool,
     /// When media is playing, clicking the pill opens a compact player with an expand arrow.
     pub compact_media: bool,
+    /// Visual style of the track progress indicator.
+    pub media_style: MediaStyle,
     pub timer: bool,
     pub stash: bool,
     pub todo: bool,
@@ -274,6 +288,8 @@ pub struct SearchCfg {
     pub recent: bool,
     /// Every app below the pins in Start; without it the search still finds them.
     pub all_apps: bool,
+    /// Show the Phone Connect companion panel on the right side of Start.
+    pub phone_panel: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -368,6 +384,7 @@ impl Default for Bar {
             reserve_space: true,
             height: 40.0,
             pill_height: 46.0,
+            pill_scale: 1.0,
             corners: CornerStyle::Auto,
             quick_tiles: Bar::default_quick_tiles(),
             icon_size: 26.0,
@@ -385,7 +402,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, compact_media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25 }
+        Self { media: true, compact_media: true, media_style: MediaStyle::Wave, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {
@@ -395,7 +412,7 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true }
+        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, phone_panel: true }
     }
 }
 impl Default for Alerts {

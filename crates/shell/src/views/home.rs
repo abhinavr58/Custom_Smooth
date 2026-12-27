@@ -42,6 +42,28 @@ fn compact_now(st: &State) -> bool {
     st.cfg.home.compact_media && st.track.is_some() && !st.home_expanded
 }
 
+pub fn calendar_size(st: &State, ctx: Ctx) -> (f32, f32) {
+    let h = PAD + 58.0 + 12.0 + 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0 + PAD;
+    (W, h.min(ctx.h - 24.0))
+}
+
+pub fn draw_calendar(ui: &mut Ui) {
+    let (st, c) = (ui.st, ui.c);
+    let mut a = ui.p.area().inset(PAD, PAD);
+    let mut head = a.cut_top(58.0);
+    a.cut_top(12.0);
+    let secs = st.now.rem_euclid(86400);
+    let hh = secs / 3600;
+    let mm = (secs % 3600) / 60;
+    let digital = format!("{hh:02}:{mm:02}");
+    let w = ui.p.measure(&digital, 38.0, 600) + 6.0;
+    ui.right(&digital, head.cut_right(w), 38.0, 600, c.text);
+    ui.spot(head, tr("Close"), 12.0, Act::Close).glow = None;
+    ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 8.0, head.w, 26.0), 18.0, 600, c.text);
+    ui.text(tr("24-hour clock"), rect(head.x, head.y + 34.0, head.w, 18.0), 12.0, 400, c.dim);
+    calendar(ui, a);
+}
+
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     if compact_now(st) {
         return (W, PAD * 2.0 + 116.0);
@@ -164,6 +186,8 @@ pub(super) fn media(ui: &mut Ui, r: Rect) {
         let b = top.cut_right(30.0);
         ui.icon_button(rect(b.x, b.y, 28.0, 28.0), g::DOWN, tr("Expand home panel"), Act::HomeExpand);
     }
+    let st_btn = top.cut_right(28.0);
+    ui.icon_button(rect(st_btn.x, st_btn.y, 26.0, 26.0), g::BRUSH, tr("Change track style"), Act::CycleMediaStyle);
     if t.sources > 1 {
         let b = top.cut_right(30.0);
         ui.icon_button(rect(b.x, b.y, 28.0, 28.0), g::CAST, tr("Another player"), Act::Media(smooth_platform::media::Cmd::Other));
@@ -173,13 +197,72 @@ pub(super) fn media(ui: &mut Ui, r: Rect) {
     let mut keys = a.cut_bottom(32.0);
     let now = t.now();
     if t.duration > 0.0 {
-        let line = rect(a.x, a.y + 3.0, a.w, 14.0);
-        let bar = rect(line.x, line.cy() - 2.0, line.w, 4.0);
-        let v = (now / t.duration) as f32;
-        ui.p.fill(bar, 2.0, c.track);
-        ui.p.fill(rect(bar.x, bar.y, (bar.w * v).max(4.0), 4.0), 2.0, tint);
+        let line = rect(a.x, a.y + 2.0, a.w, 16.0);
+        let v = (now / t.duration).clamp(0.0, 1.0) as f32;
+        let phase = (now * 3.2) as f32;
+        use smooth_core::config::MediaStyle;
+        match st.cfg.home.media_style {
+            MediaStyle::Line => {
+                let bar = rect(line.x, line.cy() - 2.0, line.w, 4.0);
+                ui.p.fill(bar, 2.0, c.track);
+                ui.p.fill(rect(bar.x, bar.y, (bar.w * v).max(4.0), 4.0), 2.0, tint);
+                if t.can_seek {
+                    ui.p.circle(bar.x + bar.w * v, bar.cy(), 5.0, tint.mix(c.text, 0.3));
+                }
+            }
+            MediaStyle::Wave => {
+                let segs = 28usize;
+                let step = line.w / segs as f32;
+                let cy = line.cy();
+                for i in 0..segs {
+                    let frac = i as f32 / segs as f32;
+                    let played = frac <= v;
+                    let amp = if played && t.playing { 4.2 } else { 1.4 };
+                    let y = cy + (frac * 18.0 + if t.playing { phase } else { 0.0 }).sin() * amp;
+                    let col = if played { tint } else { c.track };
+                    ui.p.fill(rect(line.x + i as f32 * step + 1.0, y - 2.0, (step - 2.0).max(2.0), 4.0), 2.0, col);
+                }
+                if t.can_seek {
+                    ui.p.circle(line.x + line.w * v, cy, 5.0, tint.mix(c.text, 0.35));
+                }
+            }
+            MediaStyle::Bars => {
+                let bars = 32usize;
+                let step = line.w / bars as f32;
+                for i in 0..bars {
+                    let frac = i as f32 / bars as f32;
+                    let played = frac <= v;
+                    let wave = (i as f32 * 0.9 + if t.playing { phase } else { 0.0 }).sin().abs() * 0.65 + 0.35;
+                    let bh = (if played { 14.0 * wave } else { 5.0 }).max(3.0);
+                    let col = if played { tint } else { c.track };
+                    ui.p.fill(rect(line.x + i as f32 * step + 1.0, line.cy() - bh / 2.0, (step - 2.0).max(2.0), bh), 1.5, col);
+                }
+            }
+            MediaStyle::Dots => {
+                let dots = 24usize;
+                let step = line.w / dots as f32;
+                for i in 0..dots {
+                    let frac = i as f32 / dots as f32;
+                    let played = frac <= v;
+                    let r = if played { 3.4 } else { 2.2 };
+                    ui.p.circle(line.x + i as f32 * step + step / 2.0, line.cy(), r, if played { tint } else { c.track });
+                }
+                if t.can_seek {
+                    ui.p.circle(line.x + line.w * v, line.cy(), 5.2, tint.mix(c.text, 0.35));
+                }
+            }
+            MediaStyle::Glow => {
+                let bar = rect(line.x, line.cy() - 3.5, line.w, 7.0);
+                ui.p.fill(bar, 3.5, c.track);
+                let fill_w = (bar.w * v).max(7.0);
+                ui.p.fill(rect(bar.x - 1.0, bar.y - 2.0, fill_w + 2.0, 11.0), 5.5, tint.alpha(0.28));
+                ui.p.fill(rect(bar.x, bar.y, fill_w, 7.0), 3.5, tint);
+                if t.can_seek {
+                    ui.p.circle(bar.x + bar.w * v, bar.cy(), 6.0, c.text);
+                }
+            }
+        }
         if t.can_seek {
-            ui.p.circle(bar.x + bar.w * v, bar.cy(), 5.0, tint.mix(c.text, 0.3));
             let s = ui.spot(line, tr("Position"), 0.0, Act::Slide(Slide::Seek));
             s.role = Role::Slider;
             s.glow = None;

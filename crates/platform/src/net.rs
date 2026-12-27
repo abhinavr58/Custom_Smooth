@@ -62,6 +62,8 @@ pub enum Cmd {
     ScanBluetooth,
     /// Pair a discovered Bluetooth device by its DeviceInformation id.
     PairBluetooth(String),
+    /// Trigger a connection attempt to a paired Bluetooth device.
+    ConnectBluetooth(String),
     WifiPower(bool),
     BluetoothPower(bool),
     Connect(String, Option<String>),
@@ -341,6 +343,17 @@ fn pair_bt(id: &str) {
     }
 }
 
+fn connect_bt(id: &str) {
+    let hid = HSTRING::from(id);
+    if let Ok(dev) = BluetoothDevice::FromIdAsync(&hid).and_then(|a| a.join()) {
+        let _ = dev.RequestAccessAsync().and_then(|a| a.join());
+        let _ = dev.GetRfcommServicesAsync().and_then(|a| a.join());
+    } else if let Ok(le) = BluetoothLEDevice::FromIdAsync(&hid).and_then(|a| a.join()) {
+        let _ = le.RequestAccessAsync().and_then(|a| a.join());
+        let _ = le.GetGattServicesAsync().and_then(|a| a.join());
+    }
+}
+
 pub fn start(post: Post<Net>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     let own = tx.clone();
@@ -350,15 +363,18 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
             let _ = send.send(Cmd::Refresh);
             Ok(())
         }));
-        for kind in [RadioKind::WiFi, RadioKind::Bluetooth] {
-            if let Some(r) = radio(kind) {
-                let send = own.clone();
-                let _ = r.StateChanged(&windows::Foundation::TypedEventHandler::new(move |_, _| {
-                    let _ = send.send(Cmd::Refresh);
-                    Ok(())
-                }));
-                // Keep it: the event dies with the object.
-                std::mem::forget(r);
+        let all_radios = Radio::GetRadiosAsync().ok().and_then(|a| a.join().ok());
+        if let Some(radios) = all_radios {
+            for r in radios {
+                if matches!(r.Kind(), Ok(RadioKind::WiFi | RadioKind::Bluetooth)) {
+                    let send = own.clone();
+                    let _ = r.StateChanged(&windows::Foundation::TypedEventHandler::new(move |_, _| {
+                        let _ = send.send(Cmd::Refresh);
+                        Ok(())
+                    }));
+                    // Keep it: the event dies with the object.
+                    std::mem::forget(r);
+                }
             }
         }
         let mut net = Net::default();
@@ -381,6 +397,10 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
                 Cmd::BluetoothPower(on) => power(RadioKind::Bluetooth, on),
                 Cmd::PairBluetooth(id) => {
                     pair_bt(&id);
+                    net.devices = if net.bluetooth == Some(true) { paired() } else { vec![] };
+                }
+                Cmd::ConnectBluetooth(id) => {
+                    connect_bt(&id);
                     net.devices = if net.bluetooth == Some(true) { paired() } else { vec![] };
                 }
                 Cmd::Connect(ssid, pw) => {

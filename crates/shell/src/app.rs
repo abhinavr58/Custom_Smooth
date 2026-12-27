@@ -1179,8 +1179,8 @@ impl App {
         let mut pal = Palette::new(dark, accent, cfg.look.tint);
         if let Some(sh) = Color::parse(&cfg.look.shade) {
             let strength = cfg.look.tint.clamp(0.3, 0.95);
-            pal.glass = sh.alpha(strength);
-            pal.panel = sh.alpha((strength + 0.08).min(0.98));
+            pal.tint = (sh.alpha(strength), sh.alpha((strength + 0.08).min(0.97)));
+            pal.solid = sh;
         }
         self.st.pal = pal;
     }
@@ -1592,7 +1592,7 @@ impl App {
         });
         let island = match &what {
             What::Widget(i) => *i,
-            What::Weather | What::Quick(_) => Island::Status,
+            What::Weather | What::Quick(_) | What::Calendar => Island::Status,
             What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
             What::Windows(_) => Island::Apps,
             _ => Island::Pill,
@@ -1662,6 +1662,10 @@ impl App {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();
                 self.st.home_expanded = false;
+            }
+            What::Calendar => {
+                self.st.day = self.st.today();
+                self.st.now = util::local_now();
             }
             What::Quick(q) => {
                 let _ = self.to.power.send(power::Pick::Refresh);

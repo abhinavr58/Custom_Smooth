@@ -249,6 +249,14 @@ fn rows(l: &mut List, p: Page) {
                 let color = l.ui.c.text;
                 l.ui.right(&format!("{} px", val as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
             }
+            if let Some(q) = l.row(tr("Pill width / size"), tr("Horizontal size and padding of the center pill"), 250.0) {
+                let val = cfg.bar.pill_scale.clamp(Bar::PILL_SCALE_MIN, Bar::PILL_SCALE_MAX);
+                let slider = rect(q.right() - 198.0, q.cy() - 14.0, 132.0, 28.0);
+                let range = Bar::PILL_SCALE_MAX - Bar::PILL_SCALE_MIN;
+                l.ui.slider(slider, (val - Bar::PILL_SCALE_MIN) / range, None, tr("Pill width / size"), Slide::PillScale);
+                let color = l.ui.c.text;
+                l.ui.right(&format!("{}%", (val * 100.0).round() as u32), rect(q.right() - 58.0, q.y, 58.0, q.h), 12.5, 400, color);
+            }
             l.pick(
                 tr("Corner style"),
                 tr("Shape of islands and pill"),
@@ -316,6 +324,11 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("What the pill opens"));
             l.toggle(tr("Music"), "", cfg.home.media, |c| c.home.media ^= true);
             l.toggle(tr("Compact player"), tr("Open only playback controls when media plays, with an arrow to expand"), cfg.home.compact_media, |c| c.home.compact_media ^= true);
+            l.pick(
+                tr("Track progress style"),
+                tr("Visual style for the media player timeline"),
+                picks!(cfg.home.media_style, home.media_style; tr("Line") => MediaStyle::Line, tr("Wave") => MediaStyle::Wave, tr("Bars") => MediaStyle::Bars, tr("Dots") => MediaStyle::Dots, tr("Glow") => MediaStyle::Glow),
+            );
             l.toggle(tr("Timer and focus"), "", cfg.home.timer, |c| c.home.timer ^= true);
             l.toggle(tr("Stash"), tr("Remembers what you copied"), cfg.home.stash, |c| c.home.stash ^= true);
             l.toggle(tr("To do"), "", cfg.home.todo, |c| c.home.todo ^= true);
@@ -333,6 +346,7 @@ fn rows(l: &mut List, p: Page) {
             );
             l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
             l.section(tr("Start"));
+            l.toggle(tr("Phone Connect panel"), tr("Show Android / Phone Link & KDE Connect card on the right of Start"), cfg.search.phone_panel, |c| c.search.phone_panel ^= true);
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
             l.section(tr("Good to know"));
@@ -548,10 +562,18 @@ fn quick_tile_name(t: QuickTile) -> &'static str {
     match t {
         QuickTile::Quiet => tr("Quiet (Do not disturb)"),
         QuickTile::Focus => tr("Focus timer"),
+        QuickTile::KeepAwake => tr("Keep awake (prevent sleep)"),
+        QuickTile::Timer25 => tr("Quick 25-min timer"),
+        QuickTile::Terminal => tr("Windows Terminal"),
+        QuickTile::Clipboard => tr("Clipboard history"),
+        QuickTile::Calculator => tr("Calculator"),
         QuickTile::Theme => tr("Dark / Light theme"),
         QuickTile::Screenshot => tr("Screenshot"),
         QuickTile::ColorPicker => tr("Colour picker"),
         QuickTile::NightLight => tr("Night light"),
+        QuickTile::Hotspot => tr("Mobile hotspot"),
+        QuickTile::Airplane => tr("Airplane mode"),
+        QuickTile::Project => tr("Project / second screen"),
         QuickTile::Cast => tr("Cast"),
         QuickTile::Accessibility => tr("Accessibility"),
         QuickTile::Settings => tr("Settings"),
@@ -571,7 +593,7 @@ fn shade(l: &mut List) {
     for hex in choices.iter().rev() {
         let r = rect(x - 28.0, q.cy() - 13.0, 26.0, 26.0);
         x -= 31.0;
-        let col = smooth_core::color::Color::parse(hex).unwrap_or(c.glass);
+        let col = smooth_core::color::Color::parse(hex).unwrap_or(c.solid);
         l.ui.p.circle(r.cx(), r.cy(), 10.0, col);
         if hex.is_empty() {
             l.ui.center("A", r, 11.0, 600, c.text);

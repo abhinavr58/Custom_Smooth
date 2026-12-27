@@ -72,7 +72,8 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     // Pins, recent files and the beginning of all apps, so that it is clear there is more below.
     let apps = if listed(st).is_empty() { 0.0 } else { 34.0 + 2.4 * TILE };
     let list = 30.0 + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps;
-    (640.0, (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(ctx.h - 24.0))
+    let w = if st.cfg.search.phone_panel { 840.0f32.min(ctx.w - 24.0) } else { 640.0 };
+    (w, (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(ctx.h - 24.0))
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -86,10 +87,15 @@ pub fn draw(ui: &mut Ui) {
     }
     let mut foot = a.cut_bottom(40.0);
     a.cut_bottom(10.0);
+    if st.cfg.search.phone_panel {
+        let phone = a.cut_right(194.0);
+        a.cut_right(14.0);
+        phone_card(ui, phone);
+    }
     let list = 30.0
         + pinned(st).len().div_ceil(COLS).max(1) as f32 * TILE
         + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
-        + if listed(st).is_empty() { 0.0 } else { 34.0 + grouped_height(listed(st)) };
+        + if listed(st).is_empty() { 0.0 } else { 34.0 + 30.0 + grouped_height(listed(st)) };
     ui.out.body = Some((a, list));
 
     let me = foot.cut_left(260.0);
@@ -116,6 +122,24 @@ fn recent(st: &State) -> usize {
     } else {
         0
     }
+}
+
+fn phone_card(ui: &mut Ui, r: Rect) {
+    let c = ui.c;
+    ui.card(r);
+    let mut p = r.inset(14.0, 16.0);
+    ui.p.icon(g::BLUETOOTH, p.cut_top(28.0), 22.0, c.accent);
+    p.cut_top(6.0);
+    ui.center(tr("Phone Connect"), p.cut_top(22.0), 14.5, 600, c.text);
+    ui.center(tr("Android & laptop link"), p.cut_top(18.0), 11.5, 400, c.dim);
+    p.cut_top(14.0);
+    ui.button(p.cut_top(34.0), Some(g::CAST), tr("Phone Link"), Kind::Primary, Act::Url("ms-phone:".into()));
+    p.cut_top(8.0);
+    ui.button(p.cut_top(34.0), Some(g::BOLT), tr("KDE Connect"), Kind::Normal, Act::Url("https://kdeconnect.kde.org/download.html".into()));
+    p.cut_top(8.0);
+    ui.button(p.cut_top(34.0), Some(g::BLUETOOTH), tr("Bluetooth"), Kind::Normal, Act::Open(What::Quick(Quick::Bluetooth)));
+    p.cut_top(12.0);
+    ui.center(tr("KDE Connect: mouse, media, clipboard & files"), rect(p.x, p.y, p.w, 36.0), 10.5, 400, c.faint);
 }
 
 fn tile(ui: &mut Ui, r: Rect, id: &str) {
@@ -157,7 +181,24 @@ pub fn body(ui: &mut Ui) {
     if !listed(st).is_empty() {
         ui.text(tr("All apps"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
     }
-    for (letter, apps_in_group) in grouped_apps(listed(st)) {
+    let groups = grouped_apps(listed(st));
+    let base_y = a.y + 30.0;
+    if !groups.is_empty() {
+        let mut strip = a.cut_top(26.0);
+        let mut offset = 0.0f32;
+        for (ch, apps_in_group) in &groups {
+            if strip.w >= 20.0 {
+                let b = strip.cut_left(20.0);
+                let hit = b.inset(1.0, 2.0);
+                ui.p.fill(hit, 5.0, c.card);
+                ui.center(&ch.to_string(), b, 10.5, 600, c.accent);
+                ui.spot(hit, &ch.to_string(), 5.0, Act::ScrollTo(base_y + offset));
+            }
+            offset += GROUP_H + apps_in_group.len().div_ceil(COLS) as f32 * TILE;
+        }
+        a.cut_top(4.0);
+    }
+    for (letter, apps_in_group) in groups {
         ui.text(&letter.to_string(), a.cut_top(GROUP_H).inset(8.0, 0.0), 12.0, 600, c.accent);
         for row in apps_in_group.chunks(COLS) {
             for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
